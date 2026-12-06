@@ -1,422 +1,300 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  PieChart, Pie, Cell, Tooltip, ResponsiveContainer,
-  BarChart, Bar, XAxis, YAxis, CartesianGrid,
-  LineChart, Line, Legend
-} from "recharts";
+  Search, Plus, Pencil, Trash2, BookOpen,
+  Clock, Tag, X, FileText
+} from "lucide-react";
 import "./App.css";
 
-const categories = [
-  "Food", "Shopping", "Transport", "Entertainment",
-  "Bills", "Health", "Education", "Other"
+const initialPosts = [
+  {
+    id: 1,
+    title: "The Future of Technology",
+    category: "Technology",
+    author: "Admin",
+    date: "2026-12-01",
+    content: "Technology continues to transform our world. From artificial intelligence to cloud computing, innovation is changing how we work and communicate.",
+  },
+  {
+    id: 2,
+    title: "Tips for Student Productivity",
+    category: "Education",
+    author: "Admin",
+    date: "2026-12-02",
+    content: "Good time management, regular breaks and clear goals can help students become more productive and achieve better academic results.",
+  },
+  {
+    id: 3,
+    title: "Exploring Creative Ideas",
+    category: "Lifestyle",
+    author: "Admin",
+    date: "2026-12-03",
+    content: "Creativity helps us discover new perspectives. Reading, writing and exploring new experiences can inspire fresh ideas.",
+  }
 ];
-
-const colors = [
-  "#7c5cff", "#18b6a4", "#ff9f43", "#ed6b91",
-  "#4388ed", "#9b75d7", "#e2b93b", "#8792a2"
-];
-
-const money = (amount) =>
-  new Intl.NumberFormat("en-IN", {
-    style: "currency",
-    currency: "INR",
-    maximumFractionDigits: 2
-  }).format(amount);
 
 function App() {
-  const [expenses, setExpenses] = useState(() => {
+  const [posts, setPosts] = useState(() => {
     try {
-      return JSON.parse(localStorage.getItem("expenses")) || [];
+      return JSON.parse(localStorage.getItem("blogPosts")) || initialPosts;
     } catch {
-      return [];
+      return initialPosts;
     }
   });
+
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("All");
+  const [showForm, setShowForm] = useState(false);
+  const [editingId, setEditingId] = useState(null);
 
   const [form, setForm] = useState({
     title: "",
-    amount: "",
-    category: "Food",
-    date: new Date().toISOString().slice(0, 10)
+    category: "Technology",
+    content: ""
   });
-
-  const [filter, setFilter] = useState("All");
-  const [selectedMonth, setSelectedMonth] = useState(
-    new Date().toISOString().slice(0, 7)
-  );
 
   useEffect(() => {
-    localStorage.setItem("expenses", JSON.stringify(expenses));
-  }, [expenses]);
+    localStorage.setItem("blogPosts", JSON.stringify(posts));
+  }, [posts]);
 
-  const monthlyExpenses = useMemo(
-    () => expenses.filter(e => e.date.startsWith(selectedMonth)),
-    [expenses, selectedMonth]
+  const filteredPosts = posts.filter(post =>
+    (category === "All" || post.category === category) &&
+    (post.title.toLowerCase().includes(search.toLowerCase()) ||
+     post.content.toLowerCase().includes(search.toLowerCase()))
   );
 
-  const total = monthlyExpenses.reduce(
-    (sum, e) => sum + e.amount, 0
-  );
+  function openCreate() {
+    setEditingId(null);
+    setForm({ title: "", category: "Technology", content: "" });
+    setShowForm(true);
+  }
 
-  const average = monthlyExpenses.length
-    ? total / monthlyExpenses.length
-    : 0;
+  function openEdit(post) {
+    setEditingId(post.id);
+    setForm({
+      title: post.title,
+      category: post.category,
+      content: post.content
+    });
+    setShowForm(true);
+  }
 
-  const filteredExpenses = expenses
-    .filter(e => filter === "All" || e.category === filter)
-    .sort((a, b) => b.date.localeCompare(a.date));
+  function handleSubmit(e) {
+    e.preventDefault();
 
-  const categoryData = categories.map(category => ({
-    name: category,
-    value: monthlyExpenses
-      .filter(e => e.category === category)
-      .reduce((sum, e) => sum + e.amount, 0)
-  })).filter(item => item.value > 0);
-
-  const barData = categories.map(category => ({
-    category,
-    amount: monthlyExpenses
-      .filter(e => e.category === category)
-      .reduce((sum, e) => sum + e.amount, 0)
-  }));
-
-  const lineData = Array.from({ length: 6 }, (_, index) => {
-    const date = new Date(selectedMonth + "-01T12:00:00");
-    date.setMonth(date.getMonth() - (5 - index));
-    const month = date.toISOString().slice(0, 7);
-
-    return {
-      month: date.toLocaleDateString("en-IN", { month: "short" }),
-      amount: expenses
-        .filter(e => e.date.startsWith(month))
-        .reduce((sum, e) => sum + e.amount, 0)
-    };
-  });
-
-  function handleSubmit(event) {
-    event.preventDefault();
-
-    const amount = Number(form.amount);
-
-    if (!form.title.trim() || !Number.isFinite(amount) || amount <= 0 || !form.date) {
-      alert("Please enter valid expense details.");
+    if (!form.title.trim() || !form.content.trim()) {
+      alert("Please fill in all fields.");
       return;
     }
 
-    setExpenses(prev => [
-      {
-        id: crypto.randomUUID(),
-        title: form.title.trim(),
-        amount,
-        category: form.category,
-        date: form.date
-      },
-      ...prev
-    ]);
-
-    setForm({
-      title: "",
-      amount: "",
-      category: "Food",
-      date: new Date().toISOString().slice(0, 10)
-    });
-  }
-
-  function deleteExpense(id) {
-    if (window.confirm("Delete this expense?")) {
-      setExpenses(prev => prev.filter(e => e.id !== id));
+    if (editingId) {
+      setPosts(prev => prev.map(post =>
+        post.id === editingId
+          ? { ...post, ...form }
+          : post
+      ));
+    } else {
+      setPosts(prev => [{
+        id: Date.now(),
+        ...form,
+        author: "Admin",
+        date: new Date().toISOString().slice(0, 10)
+      }, ...prev]);
     }
+
+    setShowForm(false);
+    setEditingId(null);
   }
 
-  function exportCSV() {
-    const rows = [
-      ["Title", "Amount", "Category", "Date"],
-      ...filteredExpenses.map(e => [
-        e.title, e.amount, e.category, e.date
-      ])
-    ];
-
-    const csv = rows.map(row =>
-      row.map(value =>
-        `"${String(value).replace(/"/g, '""')}"`
-      ).join(",")
-    ).join("\n");
-
-    const blob = new Blob(["\uFEFF" + csv], {
-      type: "text/csv;charset=utf-8;"
-    });
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "expenses.csv";
-    link.click();
-    URL.revokeObjectURL(url);
+  function deletePost(id) {
+    if (window.confirm("Are you sure you want to delete this post?")) {
+      setPosts(prev => prev.filter(post => post.id !== id));
+    }
   }
 
   return (
     <div className="app">
       <aside className="sidebar">
         <div className="brand">
-          <span className="brand-icon">₹</span>
-          <span>SpendWise</span>
+          <div className="brand-icon"><BookOpen size={23} /></div>
+          <span>InkSpace</span>
         </div>
 
-        <p className="side-label">MENU</p>
-        <div className="nav-item active">▦ &nbsp; Dashboard</div>
-        <div className="nav-item">◷ &nbsp; Transactions</div>
-        <div className="nav-item">▤ &nbsp; Reports</div>
+        <p className="side-label">WORKSPACE</p>
+        <div className="nav active"><FileText size={18}/> All Posts</div>
+        <div className="nav"><BookOpen size={18}/> My Blog</div>
 
         <div className="sidebar-bottom">
-          <div className="side-label">YOUR FINANCES</div>
-          <div className="nav-item">◈ &nbsp; Expense Tracker</div>
-          <p className="side-note">Take control of your money, one expense at a time.</p>
+          <div className="profile">
+            <div className="avatar">A</div>
+            <div>
+              <strong>Admin</strong>
+              <small>Administrator</small>
+            </div>
+          </div>
         </div>
       </aside>
 
       <main className="main">
         <header className="topbar">
           <div>
-            <p className="eyebrow">PERSONAL FINANCE</p>
-            <h1>Expense Dashboard</h1>
-            <p className="subtitle">Track your spending. Make smarter decisions.</p>
+            <p className="eyebrow">CONTENT MANAGEMENT</p>
+            <h1>Blog Dashboard</h1>
+            <p className="subtitle">Create, manage and share your stories.</p>
           </div>
-          <div className="month-picker">
-            <label htmlFor="month">Monthly view</label>
-            <input
-              id="month"
-              type="month"
-              value={selectedMonth}
-              onChange={e => setSelectedMonth(e.target.value)}
-            />
-          </div>
+
+          <button className="create-btn" onClick={openCreate}>
+            <Plus size={18}/> Create Post
+          </button>
         </header>
 
-        <section className="summary-grid">
-          <div className="summary-card purple">
-            <div className="summary-heading">
-              <span>Total Expenses</span><span>↗</span>
-            </div>
-            <h2>{money(total)}</h2>
-            <p>This month's spending</p>
+        <section className="welcome">
+          <div>
+            <span className="welcome-tag">YOUR CREATIVE SPACE</span>
+            <h2>Every great idea deserves a story.</h2>
+            <p>Manage your thoughts, publish your ideas and inspire readers.</p>
           </div>
+          <div className="welcome-icon"><BookOpen size={65}/></div>
+        </section>
 
-          <div className="summary-card teal">
-            <div className="summary-heading">
-              <span>Transactions</span><span>▤</span>
-            </div>
-            <h2>{monthlyExpenses.length}</h2>
-            <p>Expenses this month</p>
+        <section className="stats">
+          <div className="stat-card">
+            <div className="stat-icon purple"><FileText/></div>
+            <div><p>Total Posts</p><h2>{posts.length}</h2></div>
           </div>
-
-          <div className="summary-card orange">
-            <div className="summary-heading">
-              <span>Average Expense</span><span>◷</span>
-            </div>
-            <h2>{money(average)}</h2>
-            <p>Per transaction</p>
+          <div className="stat-card">
+            <div className="stat-icon green"><Tag/></div>
+            <div><p>Categories</p><h2>{new Set(posts.map(p => p.category)).size}</h2></div>
+          </div>
+          <div className="stat-card">
+            <div className="stat-icon orange"><Clock/></div>
+            <div><p>Recent Posts</p><h2>{posts.filter(p => {
+              const d = new Date(p.date + "T00:00:00");
+              const now = new Date();
+              const diff = (now - d) / 86400000;
+              return diff >= 0 && diff <= 7;
+            }).length}</h2></div>
           </div>
         </section>
 
-        <section className="content-grid">
-          <div className="panel add-panel">
-            <div className="panel-heading">
-              <div>
-                <h3>Add New Expense</h3>
-                <p>Enter your expense details below</p>
-              </div>
-              <span className="heading-icon">＋</span>
+        <section className="posts-section">
+          <div className="section-heading">
+            <div>
+              <h2>All Blog Posts</h2>
+              <p>Manage your published content</p>
             </div>
+          </div>
 
-            <form onSubmit={handleSubmit}>
-              <label>Expense Name</label>
+          <div className="toolbar">
+            <div className="search-box">
+              <Search size={18}/>
               <input
-                type="text"
-                placeholder="e.g. Grocery shopping"
-                value={form.title}
-                onChange={e => setForm({ ...form, title: e.target.value })}
-                required
+                placeholder="Search articles..."
+                value={search}
+                onChange={e => setSearch(e.target.value)}
               />
+            </div>
 
-              <label>Amount (₹)</label>
-              <input
-                type="number"
-                min="0.01"
-                step="0.01"
-                placeholder="Enter amount"
-                value={form.amount}
-                onChange={e => setForm({ ...form, amount: e.target.value })}
-                required
-              />
+            <select value={category} onChange={e => setCategory(e.target.value)}>
+              <option value="All">All Categories</option>
+              <option value="Technology">Technology</option>
+              <option value="Education">Education</option>
+              <option value="Lifestyle">Lifestyle</option>
+              <option value="Business">Business</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
 
-              <div className="form-row">
-                <div>
-                  <label>Category</label>
-                  <select
-                    value={form.category}
-                    onChange={e => setForm({ ...form, category: e.target.value })}
-                  >
-                    {categories.map(c => <option key={c}>{c}</option>)}
-                  </select>
+          <div className="posts-grid">
+            {filteredPosts.length > 0 ? filteredPosts.map(post => (
+              <article className="post-card" key={post.id}>
+                <div className="post-top">
+                  <span className="post-category">{post.category}</span>
+                  <span className="post-date">{post.date}</span>
                 </div>
-                <div>
-                  <label>Date</label>
-                  <input
-                    type="date"
-                    value={form.date}
-                    onChange={e => setForm({ ...form, date: e.target.value })}
-                    required
-                  />
+
+                <h3>{post.title}</h3>
+                <p className="post-content">{post.content}</p>
+
+                <div className="post-footer">
+                  <span className="author">By {post.author}</span>
+                  <div className="actions">
+                    <button title="Edit post" onClick={() => openEdit(post)}>
+                      <Pencil size={16}/>
+                    </button>
+                    <button title="Delete post" onClick={() => deletePost(post.id)}>
+                      <Trash2 size={16}/>
+                    </button>
+                  </div>
                 </div>
+              </article>
+            )) : (
+              <div className="empty-state">
+                <BookOpen size={40}/>
+                <h3>No posts found</h3>
+                <p>Try another search or create a new blog post.</p>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {showForm && (
+          <div className="modal-overlay">
+            <div className="modal">
+              <div className="modal-header">
+                <div>
+                  <h2>{editingId ? "Edit Blog Post" : "Create New Post"}</h2>
+                  <p>Share your ideas with the world.</p>
+                </div>
+                <button className="close-btn" onClick={() => setShowForm(false)}>
+                  <X/>
+                </button>
               </div>
 
-              <button className="primary-button" type="submit">
-                + Add Expense
-              </button>
-            </form>
-          </div>
+              <form onSubmit={handleSubmit}>
+                <label>Post Title</label>
+                <input
+                  value={form.title}
+                  onChange={e => setForm({...form, title: e.target.value})}
+                  placeholder="Enter your blog title"
+                  required
+                />
 
-          <div className="panel chart-panel">
-            <div className="panel-heading">
-              <div>
-                <h3>Spending by Category</h3>
-                <p>Where your money goes this month</p>
-              </div>
-            </div>
+                <label>Category</label>
+                <select
+                  value={form.category}
+                  onChange={e => setForm({...form, category: e.target.value})}
+                >
+                  <option>Technology</option>
+                  <option>Education</option>
+                  <option>Lifestyle</option>
+                  <option>Business</option>
+                  <option>Other</option>
+                </select>
 
-            {categoryData.length ? (
-              <>
-                <div className="pie-wrap">
-                  <ResponsiveContainer width="100%" height={220}>
-                    <PieChart>
-                      <Pie
-                        data={categoryData}
-                        dataKey="value"
-                        nameKey="name"
-                        innerRadius={62}
-                        outerRadius={92}
-                        paddingAngle={4}
-                      >
-                        {categoryData.map((entry, i) => (
-                          <Cell key={entry.name} fill={colors[categories.indexOf(entry.name)]} />
-                        ))}
-                      </Pie>
-                      <Tooltip formatter={value => money(value)} />
-                    </PieChart>
-                  </ResponsiveContainer>
+                <label>Content</label>
+                <textarea
+                  rows="7"
+                  value={form.content}
+                  onChange={e => setForm({...form, content: e.target.value})}
+                  placeholder="Write your blog content here..."
+                  required
+                />
+
+                <div className="modal-actions">
+                  <button type="button" className="cancel-btn" onClick={() => setShowForm(false)}>
+                    Cancel
+                  </button>
+                  <button type="submit" className="create-btn">
+                    {editingId ? "Save Changes" : "Publish Post"}
+                  </button>
                 </div>
-                <div className="legend">
-                  {categoryData.map(item => (
-                    <div className="legend-item" key={item.name}>
-                      <span style={{ background: colors[categories.indexOf(item.name)] }} />
-                      {item.name}
-                      <strong>{money(item.value)}</strong>
-                    </div>
-                  ))}
-                </div>
-              </>
-            ) : <div className="empty-chart">Add expenses to see your chart.</div>}
-          </div>
-        </section>
-
-        <section className="panel analytics-panel">
-          <div className="panel-heading">
-            <div>
-              <h3>Expense Analytics</h3>
-              <p>Understand your spending patterns</p>
+              </form>
             </div>
           </div>
+        )}
 
-          <div className="analytics-grid">
-            <div>
-              <h4>Category Comparison</h4>
-              <ResponsiveContainer width="100%" height={250}>
-                <BarChart data={barData}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="category" tick={{ fontSize: 10 }} />
-                  <YAxis />
-                  <Tooltip formatter={value => money(value)} />
-                  <Bar dataKey="amount" fill="#8065e8" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-            <div>
-              <h4>Monthly Spending Trend</h4>
-              <ResponsiveContainer width="100%" height={250}>
-                <LineChart data={lineData}>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="month" />
-                  <YAxis />
-                  <Tooltip formatter={value => money(value)} />
-                  <Line
-                    type="monotone"
-                    dataKey="amount"
-                    stroke="#18b6a4"
-                    strokeWidth={3}
-                    dot={{ r: 4 }}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        </section>
-
-        <section className="panel transactions-panel">
-          <div className="panel-heading transaction-heading">
-            <div>
-              <h3>Recent Transactions</h3>
-              <p>Manage all your expenses</p>
-            </div>
-            <div className="transaction-actions">
-              <select value={filter} onChange={e => setFilter(e.target.value)}>
-                <option value="All">All Categories</option>
-                {categories.map(c => <option key={c}>{c}</option>)}
-              </select>
-              <button className="export-button" onClick={exportCSV}>
-                ↓ Export CSV
-              </button>
-            </div>
-          </div>
-
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>EXPENSE</th>
-                  <th>CATEGORY</th>
-                  <th>DATE</th>
-                  <th>AMOUNT</th>
-                  <th>ACTION</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredExpenses.length ? filteredExpenses.map(e => (
-                  <tr key={e.id}>
-                    <td className="expense-title">{e.title}</td>
-                    <td><span className="category-badge">{e.category}</span></td>
-                    <td>{e.date}</td>
-                    <td className="amount-cell">{money(e.amount)}</td>
-                    <td>
-                      <button
-                        className="delete-button"
-                        onClick={() => deleteExpense(e.id)}
-                        aria-label={`Delete ${e.title}`}
-                      >✕</button>
-                    </td>
-                  </tr>
-                )) : (
-                  <tr>
-                    <td colSpan="5" className="empty-row">
-                      No expenses found. Add your first expense above!
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <footer>SpendWise © {new Date().getFullYear()} · Manage your money wisely.</footer>
+        <footer>InkSpace © {new Date().getFullYear()} · Where ideas become stories.</footer>
       </main>
     </div>
   );
